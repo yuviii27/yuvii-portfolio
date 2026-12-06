@@ -1,39 +1,11 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 
 const LIGHT_PRESETS = {
-  day: {
-    sky: ['#CFE8E0', '#F7F5F0'],
-    sun: '#FFF3D6',
-    sunIntensity: 1.4,
-    ambient: '#DCEAE2',
-    ambientIntensity: 0.7,
-    fog: '#EAF2EC',
-    water: '#8FB6AC',
-    stars: 0,
-  },
-  sunset: {
-    sky: ['#F3B07A', '#F7F5F0'],
-    sun: '#D4A373',
-    sunIntensity: 1.1,
-    ambient: '#E8C8A0',
-    ambientIntensity: 0.55,
-    fog: '#F0D9BC',
-    water: '#C98F5E',
-    stars: 0.3,
-  },
-  night: {
-    sky: ['#101B2E', '#1B3022'],
-    sun: '#5A6E9A',
-    sunIntensity: 0.25,
-    ambient: '#223344',
-    ambientIntensity: 0.35,
-    fog: '#0D1420',
-    water: '#122530',
-    stars: 1,
-  },
+  day: { sky: ['#CFE8E0', '#F7F5F0'], sun: '#FFF3D6', sunIntensity: 1.4, ambient: '#DCEAE2', ambientIntensity: 0.7, fog: '#EAF2EC', water: '#8FB6AC', stars: 0 },
+  sunset: { sky: ['#F3B07A', '#F7F5F0'], sun: '#D4A373', sunIntensity: 1.1, ambient: '#E8C8A0', ambientIntensity: 0.55, fog: '#F0D9BC', water: '#C98F5E', stars: 0.3 },
+  night: { sky: ['#101B2E', '#1B3022'], sun: '#5A6E9A', sunIntensity: 0.25, ambient: '#223344', ambientIntensity: 0.35, fog: '#0D1420', water: '#122530', stars: 1 },
 }
 
 function Terrain({ color }) {
@@ -41,8 +13,7 @@ function Terrain({ color }) {
     const g = new THREE.PlaneGeometry(60, 60, 80, 80)
     const pos = g.attributes.position
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i)
-      const y = pos.getY(i)
+      const x = pos.getX(i), y = pos.getY(i)
       const h = Math.sin(x * 0.15) * Math.cos(y * 0.15) * 1.4 + Math.sin(x * 0.4 + y * 0.2) * 0.4
       pos.setZ(i, h)
     }
@@ -60,8 +31,8 @@ function Water({ color }) {
   const ref = useRef()
   useFrame(({ clock }) => {
     if (ref.current) {
-      ref.current.material.opacity = 0.75 + Math.sin(clock.elapsedTime * 0.6) * 0.05
-      ref.current.position.y = -2.15 + Math.sin(clock.elapsedTime * 0.4) * 0.03
+      ref.current.material.opacity = 0.75 + Math.sin(clock.elapsedTime * 0.5) * 0.04
+      ref.current.position.y = -2.15 + Math.sin(clock.elapsedTime * 0.3) * 0.02
     }
   })
   return (
@@ -74,7 +45,7 @@ function Water({ color }) {
 
 function Fireflies({ count = 180, intensity = 1 }) {
   const ref = useRef()
-  const positions = useMemo(() => {
+  const base = useMemo(() => {
     const arr = new Float32Array(count * 3)
     for (let i = 0; i < count; i++) {
       arr[i * 3] = (Math.random() - 0.5) * 40
@@ -83,17 +54,17 @@ function Fireflies({ count = 180, intensity = 1 }) {
     }
     return arr
   }, [count])
+  const positions = useMemo(() => base.slice(), [base])
 
   useFrame(({ clock }) => {
     if (!ref.current) return
     const t = clock.elapsedTime
     const arr = ref.current.geometry.attributes.position.array
     for (let i = 0; i < count; i++) {
-      arr[i * 3 + 1] += Math.sin(t + i) * 0.0015
-      arr[i * 3] += Math.cos(t * 0.5 + i) * 0.0015
-    }
+      arr[i * 3] = base[i * 3] + Math.cos(t * 0.3 + i) * 0.5
+      arr[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.4 + i) * 0.4}
     ref.current.geometry.attributes.position.needsUpdate = true
-    ref.current.material.opacity = 0.6 * intensity + Math.sin(t * 2) * 0.15 * intensity
+    ref.current.material.opacity = 0.55 * intensity + Math.sin(t * 1.2) * 0.1 * intensity
   })
 
   return (
@@ -101,7 +72,7 @@ function Fireflies({ count = 180, intensity = 1 }) {
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
       </bufferGeometry>
-      <pointsMaterial color="#D4A373" size={0.12} transparent opacity={0.7} sizeAttenuation depthWrite={false} />
+      <pointsMaterial color="#D4A373" size={0.12} transparent opacity={0.6} sizeAttenuation depthWrite={false} />
     </points>
   )
 }
@@ -130,6 +101,7 @@ function Stars({ opacity }) {
 
 function CameraRig({ scrollProgress, mouse }) {
   const { camera } = useThree()
+  const smoothMouse = useRef({ x: 0, y: 0 })
   const curve = useMemo(
     () =>
       new THREE.CatmullRomCurve3([
@@ -142,13 +114,17 @@ function CameraRig({ scrollProgress, mouse }) {
     []
   )
   useFrame(() => {
+    smoothMouse.current.x += (mouse.current.x - smoothMouse.current.x) * 0.04
+    smoothMouse.current.y += (mouse.current.y - smoothMouse.current.y) * 0.04
+
     const t = Math.min(Math.max(scrollProgress.current, 0), 0.98)
     const pos = curve.getPointAt(t)
-    const lookAt = curve.getPointAt(Math.min(t + 0.02, 1))
-    camera.position.lerp(
-      new THREE.Vector3(pos.x + mouse.current.x * 1.2, pos.y + mouse.current.y * 0.5, pos.z),
-      0.06
-    )
+    const lookAt = curve.getPointAt(Math.min(t + 0.04, 1))
+
+    const parallaxX = THREE.MathUtils.clamp(smoothMouse.current.x * 0.6, -0.6, 0.6)
+    const parallaxY = THREE.MathUtils.clamp(smoothMouse.current.y * 0.25, -0.25, 0.25)
+
+    camera.position.lerp(new THREE.Vector3(pos.x + parallaxX, pos.y + parallaxY, pos.z), 0.045)
     camera.lookAt(lookAt.x, lookAt.y - 0.3, lookAt.z)
   })
   return null
@@ -160,12 +136,7 @@ function SceneContent({ preset, scrollProgress, mouse }) {
       <color attach="background" args={[preset.sky[1]]} />
       <fog attach="fog" args={[preset.fog, 8, 45]} />
       <ambientLight color={preset.ambient} intensity={preset.ambientIntensity} />
-      <directionalLight
-        color={preset.sun}
-        intensity={preset.sunIntensity}
-        position={[8, 10, 4]}
-        castShadow
-      />
+      <directionalLight color={preset.sun} intensity={preset.sunIntensity} position={[8, 10, 4]} castShadow />
       <Stars opacity={preset.stars} />
       <Terrain color={preset.water === '#8FB6AC' ? '#7A9A8B' : '#3A4A3A'} />
       <Water color={preset.water} />
