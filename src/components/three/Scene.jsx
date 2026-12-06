@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState, useEffect } from 'react'
+import React, { useRef, useMemo, useEffect } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -62,7 +62,8 @@ function Fireflies({ count = 180, intensity = 1 }) {
     const arr = ref.current.geometry.attributes.position.array
     for (let i = 0; i < count; i++) {
       arr[i * 3] = base[i * 3] + Math.cos(t * 0.3 + i) * 0.5
-      arr[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.4 + i) * 0.4}
+      arr[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.4 + i) * 0.4
+    }
     ref.current.geometry.attributes.position.needsUpdate = true
     ref.current.material.opacity = 0.55 * intensity + Math.sin(t * 1.2) * 0.1 * intensity
   })
@@ -160,8 +161,9 @@ export default function Scene({ lightMode = 'day', scrollProgressRef }) {
       const h = document.documentElement
       progress.current = h.scrollTop / Math.max(h.scrollHeight - h.clientHeight, 1)
     }
+    handleScroll()
     window.addEventListener('mousemove', handleMove)
-    window.addEventListener('scroll', handleScroll)
+    window.addEventListener('scroll', handleScroll, { passive: true })
     return () => {
       window.removeEventListener('mousemove', handleMove)
       window.removeEventListener('scroll', handleScroll)
